@@ -1,9 +1,10 @@
+
 import { useState } from 'react';
 
 type Charm = {
   id: number;
   name: string;
-  emoji: string;
+  image: string;
   price: number;
   category: string;
   x?: number;
@@ -11,19 +12,22 @@ type Charm = {
 };
 
 const charms: Charm[] = [
-  { id: 1, name: 'Pink Heart', emoji: '💗', price: 45, category: 'Hearts' },
-  { id: 2, name: 'Butterfly', emoji: '🦋', price: 55, category: 'Nature' },
-  { id: 3, name: 'Star', emoji: '⭐', price: 35, category: 'Symbols' },
-  { id: 4, name: 'Flower', emoji: '🌸', price: 40, category: 'Nature' },
-  { id: 5, name: 'Pearl', emoji: '🤍', price: 30, category: 'Basics' },
-  { id: 6, name: 'Cherry', emoji: '🍒', price: 45, category: 'Nature' },
-  { id: 7, name: 'Moon', emoji: '🌙', price: 35, category: 'Symbols' },
-  { id: 8, name: 'Bow', emoji: '🎀', price: 50, category: 'Hearts' },
+  { id: 1, name: 'Garnet', image: '/garnet.png', price: 45, category: 'Red' },
+  { id: 2, name: 'Amethyst', image: '/amethyst.png', price: 50, category: 'Purple' },
+  { id: 3, name: 'Aquamarine', image: '/aquamarine.png', price: 50, category: 'Blue' },
+  { id: 4, name: 'Diamond', image: '/diamond.png', price: 60, category: 'Clear' },
+  { id: 5, name: 'Emerald', image: '/emerald.png', price: 55, category: 'Green' },
+  { id: 6, name: 'Alexandrite', image: '/alexandrite.png', price: 55, category: 'Purple' },
+  { id: 7, name: 'Ruby', image: '/ruby.png', price: 50, category: 'Red' },
+  { id: 8, name: 'Peridot', image: '/peridot.png', price: 45, category: 'Green' },
+  { id: 9, name: 'Sapphire', image: '/sapphire.png', price: 55, category: 'Blue' },
+  { id: 10, name: 'Pink Tourmaline', image: '/pink-tourmaline.png', price: 50, category: 'Pink' },
+  { id: 11, name: 'Citrine', image: '/citrine.png', price: 45, category: 'Yellow' },
+  { id: 12, name: 'Blue Topaz', image: '/blue-topaz.png', price: 50, category: 'Blue' },
 ];
 
-const categories = ['All', 'Hearts', 'Nature', 'Symbols', 'Basics'];
+const categories = ['All', 'Red', 'Purple', 'Blue', 'Green', 'Pink', 'Clear', 'Yellow'];
 
-// Necklace path: follows the U-shaped chain in the photo
 function getPathPosition(x: number) {
   const t = (x - 25) / 55;
   const y = 38 + Math.sin(t * Math.PI) * 43;
@@ -63,6 +67,8 @@ export default function App() {
   }
 
   function addToCart() {
+    if (selected.length === 0) return;
+
     setCart([...cart, { chain, charms: selected }]);
     setSelected([]);
     setDraggingIndex(null);
@@ -75,7 +81,9 @@ export default function App() {
     const position = getPathPosition(x);
 
     setSelected((previous) =>
-      previous.map((item, i) => (i === index ? { ...item, ...position } : item))
+      previous.map((item, i) =>
+        i === index ? { ...item, ...position } : item
+      )
     );
   }
 
@@ -102,12 +110,12 @@ export default function App() {
         .charm-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
         .charm { border:1px solid #f0e2e8; border-radius:13px; background:#fffafd; padding:13px 7px; text-align:center; color:#634858; }
         .charm:hover { border-color:#c97999; background:#fff3f8; }
-        .emoji { display:block; font-size:32px; margin-bottom:8px; }
+        .charm-image { display:block; width:100%; height:100px; object-fit:contain; margin:0 auto 8px; }
         .charm-name { display:block; font-size:12px; font-weight:bold; }
         .price { display:block; color:#ad6482; font-size:12px; margin-top:5px; }
         .preview { background:#fcebf1; border-radius:18px; padding:25px 18px; text-align:center; min-height:430px; display:flex; flex-direction:column; justify-content:space-between; }
         .preview-label { font-size:11px; letter-spacing:3px; color:#a56880; font-weight:bold; }
-        .necklace { width:100%; max-width:440px; margin:10px auto; }
+        .necklace { width:30%; max-width:440px; margin:10px auto; }
         .chain-options { display:flex; justify-content:center; gap:9px; flex-wrap:wrap; }
         .chain-btn { border:1px solid #e6cbd6; border-radius:20px; background:white; padding:9px 14px; color:#765365; font-size:12px; }
         .chain-btn.active { background:#a84f73; color:white; border-color:#a84f73; }
@@ -117,6 +125,7 @@ export default function App() {
         .primary:hover { background:#883c5d; }
         .secondary { background:white; border:1px solid #e9d3dd; color:#946078; border-radius:20px; padding:9px 15px; margin-top:12px; }
         .selected-item { display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:7px 0; border-bottom:1px solid #f5edf0; }
+        .selected-stone { width:30px; height:30px; object-fit:contain; vertical-align:middle; margin-right:6px; }
         .remove { border:0; background:transparent; color:#bd6c89; font-size:17px; }
         .empty { color:#b49aa6; font-size:13px; padding:12px 0; }
         .footer { text-align:center; color:#a88d99; padding:20px; font-size:11px; letter-spacing:2px; }
@@ -163,7 +172,7 @@ export default function App() {
                 key={charm.id}
                 onClick={() => addCharm(charm)}
               >
-                <span className="emoji">{charm.emoji}</span>
+                <img className="charm-image" src={charm.image} alt={charm.name} />
                 <span className="charm-name">{charm.name}</span>
                 <span className="price">+ EGP {charm.price}</span>
               </button>
@@ -222,10 +231,8 @@ export default function App() {
                     }}
                     onPointerMove={(event) => {
                       if (draggingIndex !== index) return;
-
                       const bounds =
                         event.currentTarget.parentElement!.getBoundingClientRect();
-
                       moveCharm(index, event.clientX, bounds);
                     }}
                     onPointerUp={() => setDraggingIndex(null)}
@@ -235,7 +242,8 @@ export default function App() {
                       left: `${position.x}%`,
                       top: `${position.y}%`,
                       transform: 'translate(-50%, -50%)',
-                      fontSize: '24px',
+                      width: '13px',
+                      height: '33px',
                       cursor: draggingIndex === index ? 'grabbing' : 'grab',
                       touchAction: 'none',
                       userSelect: 'none',
@@ -243,7 +251,17 @@ export default function App() {
                       zIndex: 2,
                     }}
                   >
-                    {charm.emoji}
+                    <img
+                      src={charm.image}
+                      alt={charm.name}
+                      draggable={false}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                        pointerEvents: 'none',
+                      }}
+                    />
                   </div>
                 );
               })}
@@ -276,7 +294,8 @@ export default function App() {
             selected.map((item, index) => (
               <div className="selected-item" key={`${item.id}-${index}`}>
                 <span>
-                  {item.emoji} {item.name}
+                  <img className="selected-stone" src={item.image} alt={item.name} />
+                  {item.name}
                 </span>
                 <span>
                   EGP {item.price}{' '}
@@ -324,7 +343,12 @@ export default function App() {
             <span className="total">EGP {total}</span>
           </div>
 
-          <button className="primary" onClick={addToCart}>
+          <button
+            className="primary"
+            onClick={addToCart}
+            disabled={selected.length === 0}
+            style={{ opacity: selected.length === 0 ? 0.5 : 1 }}
+          >
             ADD TO BAG
           </button>
 
