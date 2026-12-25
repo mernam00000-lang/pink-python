@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import Bag, { type BagItem } from './Checkout';
 
 type Charm = {
   id: number;
@@ -34,6 +35,13 @@ const MIN_X = CHAIN_BOX.left + 4;
 const MAX_X = CHAIN_BOX.left + CHAIN_BOX.width - 4;
 const CENTER_X = CHAIN_BOX.left + CHAIN_BOX.width / 2;
 
+// Extra thickness of the gold and silver chain in pixels (0 = original image)
+const CHAIN_THICKNESS = 0.6;
+const thicken =
+  CHAIN_THICKNESS > 0
+    ? `drop-shadow(0 ${CHAIN_THICKNESS}px 0 #c8961e) drop-shadow(${CHAIN_THICKNESS}px 0 0 #c8961e) `
+    : '';
+
 const chainFilters: Record<string, string> = {
   Gold: 'none',
   Silver: 'grayscale(1) brightness(1.15)',
@@ -44,7 +52,21 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [selected, setSelected] = useState<Charm[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [cart, setCart] = useState<{ chain: string; charms: Charm[] }[]>([]);
+  const [cart, setCart] = useState<BagItem[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('pp-bag') ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pp-bag', JSON.stringify(cart));
+    } catch {
+      // Storage can be blocked; the bag still works until refresh
+    }
+  }, [cart]);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
 
   const chainPrice = 180;
@@ -325,7 +347,8 @@ export default function App() {
                   top: `${CHAIN_BOX.top}%`,
                   width: `${CHAIN_BOX.width}%`,
                   height: `${CHAIN_BOX.height}%`,
-                  filter: chainFilters[chain],
+                  filter:
+                    thicken + (chainFilters[chain] === 'none' ? '' : chainFilters[chain]) || 'none',
                   transform: `rotate(${CHAIN_BOX.rotate}deg)`,
                   pointerEvents: 'none',
                 }}
@@ -482,48 +505,13 @@ export default function App() {
       <footer className="footer">PINK PYTHON · MADE TO BE YOURS</footer>
 
       {cartOpen && (
-        <div className="cart-overlay" onClick={() => setCartOpen(false)}>
-          <div
-            className="cart-box"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              className="remove"
-              style={{ float: 'right' }}
-              onClick={() => setCartOpen(false)}
-            >
-              ×
-            </button>
-
-            <h2>Your Shopping Bag</h2>
-
-            {cart.length === 0 ? (
-              <p className="empty">Your bag is empty.</p>
-            ) : (
-              cart.map((item, index) => (
-                <div key={index} className="summary-row">
-                  <span>
-                    {item.chain} necklace · {item.charms.length} charms
-                  </span>
-                  <span>
-                    EGP{' '}
-                    {180 +
-                      item.charms.reduce((sum, charm) => sum + charm.price, 0)}
-                  </span>
-                </div>
-              ))
-            )}
-
-            <p style={{ fontSize: 11, color: '#a88d99' }}>
-              This is a preview bag. Online checkout will be connected in a
-              later step.
-            </p>
-
-            <button className="primary" onClick={() => setCartOpen(false)}>
-              CONTINUE SHOPPING
-            </button>
-          </div>
-        </div>
+        <Bag
+          cart={cart}
+          chainPrice={chainPrice}
+          onRemove={(index) => setCart((items) => items.filter((_, i) => i !== index))}
+          onOrdered={() => setCart([])}
+          onClose={() => setCartOpen(false)}
+        />
       )}
     </div>
   );
