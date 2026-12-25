@@ -52,19 +52,25 @@ export default function App() {
       ? charms
       : charms.filter((item) => item.category === category);
 
-  function addCharm(charm: Charm) {
-    const index = selected.length;
-    const x =
-      selected.length === 0
-        ? 25
-        : selected.length === 1
-        ? 80
-        : 25 + (index / 7) * 55;
 
-    const position = getPathPosition(x);
-
-    setSelected((previous) => [...previous, { ...charm, ...position }]);
-  }
+      function addCharm(charm: Charm) {
+        setSelected((previous) => {
+          const updated = [...previous, charm];
+          const count = updated.length;
+      
+          return updated.map((item, index) => {
+            const x =
+              count === 1
+                ? 52.5
+                : 25 + (index / (count - 1)) * 55;
+      
+            const position = getPathPosition(x);
+      
+            return { ...item, ...position };
+          });
+        });
+      }
+      
 
   function addToCart() {
     if (selected.length === 0) return;
