@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type Charm = {
   id: number;
@@ -8,7 +8,6 @@ type Charm = {
   price: number;
   category: string;
   x?: number;
-  y?: number;
 };
 
 const charms: Charm[] = [
@@ -28,14 +27,20 @@ const charms: Charm[] = [
 
 const categories = ['All', 'Red', 'Purple', 'Blue', 'Green', 'Pink', 'Clear', 'Yellow'];
 
-function getPathPosition(x: number) {
-  const t = (x - 25) / 55;
-  const y = 38 + Math.sin(t * Math.PI) * 43;
-  return { x, y };
-}
+// Chain layer position, in % of the neck photo
+const CHAIN_BOX = { left: 15.0, top: 26.1, width: 73.1, height: 40.8, rotate: 0.5 };
+// How far a charm can move along the chain (% of the photo width)
+const MIN_X = CHAIN_BOX.left + 4;
+const MAX_X = CHAIN_BOX.left + CHAIN_BOX.width - 4;
+const CENTER_X = CHAIN_BOX.left + CHAIN_BOX.width / 2;
+
+const chainFilters: Record<string, string> = {
+  Gold: 'none',
+  Silver: 'grayscale(1) brightness(1.15)',
+};
 
 export default function App() {
-  const [chain, setChain] = useState('Silver');
+  const [chain, setChain] = useState('Gold');
   const [category, setCategory] = useState('All');
   const [selected, setSelected] = useState<Charm[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -43,6 +48,75 @@ export default function App() {
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
 
   const chainPrice = 180;
+  const [zoom, setZoom] = useState(1);
+
+  // Reads the transparent chain image and stores the height of the chain in every column
+  const [chainPath, setChainPath] = useState<(number | null)[]>([]);
+
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => {
+      const width = 500;
+      const height = Math.round((image.height / image.width) * width);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.drawImage(image, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+
+      setChainPath(
+        Array.from({ length: width }, (_, column) => {
+          let sum = 0;
+          let count = 0;
+          for (let row = 0; row < height; row++) {
+            if (pixels[(row * width + column) * 4 + 3] > 100) {
+              sum += row;
+              count++;
+            }
+          }
+          return count ? sum / count / height : null;
+        })
+      );
+    };
+    image.src = '/gold-chain.png';
+  }, []);
+
+  // All points of the chain, turned by the same angle as the image
+  function getChainPoints() {
+    // Turn every point of the chain by the same angle as the image
+    const angle = (CHAIN_BOX.rotate * Math.PI) / 180;
+    const centerX = CHAIN_BOX.left + CHAIN_BOX.width / 2;
+    const centerY = CHAIN_BOX.top + CHAIN_BOX.height / 2;
+    const points: { x: number; y: number }[] = [];
+
+    chainPath.forEach((value, column) => {
+      if (value === null) return;
+
+      // The photo is 3:2, so vertical distances are scaled before turning
+      const dx = CHAIN_BOX.left + (column / chainPath.length) * CHAIN_BOX.width - centerX;
+      const dy = (CHAIN_BOX.top + value * CHAIN_BOX.height - centerY) / 1.5;
+
+      points.push({
+        x: centerX + dx * Math.cos(angle) - dy * Math.sin(angle),
+        y: centerY + (dx * Math.sin(angle) + dy * Math.cos(angle)) * 1.5,
+      });
+    });
+
+    return points;
+  }
+
+  const chainPoints = getChainPoints();
+
+  // Returns the point on the chain closest to the requested x
+  function getChainPoint(x: number) {
+    let best: { x: number; y: number } | null = null;
+    for (const point of chainPoints) {
+      if (!best || Math.abs(point.x - x) < Math.abs(best.x - x)) best = point;
+    }
+    return best;
+  }
 
   const total =
     chainPrice + selected.reduce((sum, item) => sum + item.price, 0);
@@ -53,24 +127,20 @@ export default function App() {
       : charms.filter((item) => item.category === category);
 
 
-      function addCharm(charm: Charm) {
-        setSelected((previous) => {
-          const updated = [...previous, charm];
-          const count = updated.length;
-      
-          return updated.map((item, index) => {
-            const x =
-              count === 1
-                ? 52.5
-                : 25 + (index / (count - 1)) * 55;
-      
-            const position = getPathPosition(x);
-      
-            return { ...item, ...position };
-          });
-        });
-      }
-      
+  function addCharm(charm: Charm) {
+    setSelected((previous) => {
+      const updated = [...previous, charm];
+      const count = updated.length;
+
+      return updated.map((item, index) => ({
+        ...item,
+        x:
+          count === 1
+            ? CENTER_X
+            : MIN_X + 6 + (index / (count - 1)) * (MAX_X - MIN_X - 12),
+      }));
+    });
+  }
 
   function addToCart() {
     if (selected.length === 0) return;
@@ -83,13 +153,10 @@ export default function App() {
 
   function moveCharm(index: number, clientX: number, bounds: DOMRect) {
     const rawX = ((clientX - bounds.left) / bounds.width) * 100;
-    const x = Math.max(25, Math.min(80, rawX));
-    const position = getPathPosition(x);
+    const x = Math.max(MIN_X, Math.min(MAX_X, rawX));
 
     setSelected((previous) =>
-      previous.map((item, i) =>
-        i === index ? { ...item, ...position } : item
-      )
+      previous.map((item, i) => (i === index ? { ...item, x } : item))
     );
   }
 
@@ -113,12 +180,13 @@ export default function App() {
         .categories { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:18px; }
         .cat { border:1px solid #efd8e2; background:white; color:#8d6878; padding:8px 11px; border-radius:20px; font-size:12px; }
         .cat.active { background:#a84f73; color:white; border-color:#a84f73; }
-        .charm-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-        .charm { border:1px solid #f0e2e8; border-radius:13px; background:#fffafd; padding:13px 7px; text-align:center; color:#634858; }
+        .charm-grid { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; }
+        .layout .panel:first-child { padding:22px 10px; }
+        .charm { border:1px solid #f0e2e8; border-radius:10px; background:#fffafd; padding:6px 0; text-align:center; color:#634858; }
         .charm:hover { border-color:#c97999; background:#fff3f8; }
-        .charm-image { display:block; width:100%; height:100px; object-fit:contain; margin:0 auto 8px; }
-        .charm-name { display:block; font-size:12px; font-weight:bold; }
-        .price { display:block; color:#ad6482; font-size:12px; margin-top:5px; }
+        .charm-image { display:block; width:100%; height:46px; object-fit:contain; margin:0 auto 4px; }
+        .charm-name { display:block; font-size:8px; line-height:1.2; overflow-wrap:anywhere; font-weight:bold; }
+        .price { display:block; color:#ad6482; font-size:9px; margin-top:3px; }
         .preview { background:#fcebf1; border-radius:18px; padding:25px 18px; text-align:center; min-height:430px; display:flex; flex-direction:column; justify-content:space-between; }
         .preview-label { font-size:11px; letter-spacing:3px; color:#a56880; font-weight:bold; }
         .necklace { width:30%; max-width:440px; margin:10px auto; }
@@ -192,40 +260,81 @@ export default function App() {
           <div className="preview">
             <div className="preview-label">LIVE PREVIEW</div>
 
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, margin: '8px 0' }}>
+              <button
+                className="chain-btn"
+                aria-label="Zoom out"
+                onClick={() => setZoom((value) => Math.max(1, value - 0.25))}
+              >
+                −
+              </button>
+              <span style={{ fontSize: 12, minWidth: 40 }}>{Math.round(zoom * 100)}%</span>
+              <button
+                className="chain-btn"
+                aria-label="Zoom in"
+                onClick={() => setZoom((value) => Math.min(2.5, value + 0.25))}
+              >
+                +
+              </button>
+            </div>
+
+            <div style={{ width: '100%', maxWidth: 440, margin: '0 auto', overflow: 'hidden', borderRadius: 14 }}>
             <div
               className="necklace"
               style={{
                 position: 'relative',
                 width: '100%',
                 maxWidth: '440px',
-                height: '250px',
+                aspectRatio: '3 / 2',
                 margin: '0 auto',
+                transform: `scale(${zoom})`,
+                transformOrigin: '50% 35%',
                 overflow: 'hidden',
-                touchAction: 'none',
+                borderRadius: 14,
+                touchAction: 'manipulation',
               }}
             >
               <img
-                src="https://raw.githubusercontent.com/mernam00000-lang/pink-python/main/chain.webp.png"
-                alt="Pink Python Necklace"
+                src="/neck-model.png"
+                alt="Model neck"
+                draggable={false}
+                style={{ display: 'block', width: '100%', height: '100%', pointerEvents: 'none' }}
+              />
+              {chain === 'Invisible' ? (
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+                >
+                  <polyline
+                    points={chainPoints.map((point) => `${point.x},${point.y}`).join(' ')}
+                    fill="none"
+                    stroke="rgba(255, 255, 255, 0.15)"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              ) : (
+                <img
+                src="/gold-chain.png"
+                alt={`${chain} chain`}
                 draggable={false}
                 style={{
                   position: 'absolute',
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  objectPosition: 'center',
-                  top: 0,
-                  left: 0,
-                  zIndex: 1,
+                  left: `${CHAIN_BOX.left}%`,
+                  top: `${CHAIN_BOX.top}%`,
+                  width: `${CHAIN_BOX.width}%`,
+                  height: `${CHAIN_BOX.height}%`,
+                  filter: chainFilters[chain],
+                  transform: `rotate(${CHAIN_BOX.rotate}deg)`,
                   pointerEvents: 'none',
                 }}
               />
+              )}
 
               {selected.map((charm, index) => {
-                const position =
-                  charm.x === undefined
-                    ? getPathPosition(25 + (index / 7) * 55)
-                    : { x: charm.x, y: charm.y! };
+                const position = getChainPoint(charm.x ?? CENTER_X);
+                if (!position) return null;
 
                 return (
                   <div
@@ -247,9 +356,8 @@ export default function App() {
                       position: 'absolute',
                       left: `${position.x}%`,
                       top: `${position.y}%`,
-                      transform: 'translate(-50%, -50%)',
+                      transform: 'translate(-50%, -11%)',
                       width: '14px',
-                      height: '34px',
                       cursor: draggingIndex === index ? 'grabbing' : 'grab',
                       touchAction: 'none',
                       userSelect: 'none',
@@ -262,9 +370,8 @@ export default function App() {
                       alt={charm.name}
                       draggable={false}
                       style={{
+                        display: 'block',
                         width: '100%',
-                        height: '100%',
-                        objectFit: 'contain',
                         pointerEvents: 'none',
                       }}
                     />
@@ -272,9 +379,10 @@ export default function App() {
                 );
               })}
             </div>
+            </div>
 
             <div className="chain-options">
-              {['Silver', 'Gold', 'Rose Gold'].map((item) => (
+              {['Silver', 'Gold', 'Invisible'].map((item) => (
                 <button
                   key={item}
                   className={`chain-btn ${chain === item ? 'active' : ''}`}
